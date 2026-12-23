@@ -57,22 +57,20 @@
           ? products
               .map(
                 (p) => `
-              <tr>
-                <td><img class="table-thumb" src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" /></td>
-                <td>
-                  <strong>${escapeHtml(p.name)}</strong>
-                  <div style="font-size:12px; color:var(--ink-muted); max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                    ${escapeHtml(p.description)}
-                  </div>
+              <tr data-admin-product-row>
+                <td data-mobile-label="Image"><img class="table-thumb" src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" /></td>
+                <td data-mobile-label="Product">
+                  <strong class="admin-product-name">${escapeHtml(p.name)}</strong>
+                  <div class="admin-product-description">${escapeHtml(p.description)}</div>
                 </td>
-                <td>${escapeHtml(p.category)}</td>
-                <td><strong>${formatPrice(p.price)}</strong></td>
-                <td>${p.comparePrice ? `<span style="text-decoration:line-through; color:var(--ink-muted);">${formatPrice(p.comparePrice)}</span>` : '—'}</td>
-                <td>${p.stock ?? 0}</td>
-                <td>
-                  <div style="display:flex; gap:8px;">
+                <td data-mobile-label="Category">${escapeHtml(p.category)}</td>
+                <td data-mobile-label="Price"><strong>${formatPrice(p.price)}</strong></td>
+                <td data-mobile-label="Compare Price">${p.comparePrice ? `<span class="admin-product-compare">${formatPrice(p.comparePrice)}</span>` : '—'}</td>
+                <td data-mobile-label="Stock">${p.stock ?? 0}</td>
+                <td data-mobile-label="Actions">
+                  <div class="admin-product-actions">
                     <a href="/admin/edit-product.html?id=${encodeURIComponent(p.id)}" class="btn btn-outline btn-sm">Edit</a>
-                    <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" data-delete-product="${escapeHtml(p.id)}">Delete</button>
+                    <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" data-delete-product="${escapeHtml(p.id)}" data-delete-name="${escapeHtml(p.name)}">Delete</button>
                   </div>
                 </td>
               </tr>
@@ -82,18 +80,78 @@
           : '<tr><td colspan="7" style="text-align:center; padding:24px;">No products found.</td></tr>';
       }
 
-      tbody.addEventListener('click', async (e) => {
+      function openDeleteConfirmation(id, name) {
+        const first = Math.floor(Math.random() * 8) + 2;
+        const second = Math.floor(Math.random() * 8) + 2;
+        const answer = first + second;
+
+        const modal = document.createElement('div');
+        modal.className = 'cancel-confirm-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'delete-confirm-title');
+        modal.innerHTML = `
+          <div class="cancel-confirm-card">
+            <button type="button" class="cancel-confirm-close" aria-label="Close delete popup">×</button>
+            <div class="cancel-confirm-icon" aria-hidden="true">!</div>
+            <h2 id="delete-confirm-title">Delete ${escapeHtml(name)}?</h2>
+            <p>To confirm deletion, solve this quick captcha:</p>
+            <div class="cancel-captcha">${first} + ${second} = ?</div>
+            <label for="delete-captcha-answer">Your answer</label>
+            <input id="delete-captcha-answer" type="number" inputmode="numeric" autocomplete="off" />
+            <p class="cancel-captcha-error" aria-live="polite"></p>
+            <div class="cancel-confirm-actions">
+              <button type="button" class="btn btn-outline cancel-confirm-back">Go Back</button>
+              <button type="button" class="btn btn-primary cancel-confirm-submit">Confirm Delete</button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(modal);
+        const input = modal.querySelector('#delete-captcha-answer');
+        const error = modal.querySelector('.cancel-captcha-error');
+        input.focus();
+
+        const close = () => modal.remove();
+        modal.querySelector('.cancel-confirm-close').addEventListener('click', close);
+        modal.querySelector('.cancel-confirm-back').addEventListener('click', close);
+        modal.addEventListener('click', (event) => {
+          if (event.target === modal) close();
+        });
+
+        modal.querySelector('.cancel-confirm-submit').addEventListener('click', async () => {
+          if (Number(input.value) !== answer) {
+            error.textContent = 'Incorrect answer. Please try again.';
+            input.setAttribute('aria-invalid', 'true');
+            input.focus();
+            return;
+          }
+
+          error.textContent = '';
+          input.removeAttribute('aria-invalid');
+          try {
+            await apiFetch(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            close();
+            showToast('Product deleted', 'success');
+            loadProducts();
+          } catch (requestError) {
+            error.textContent = requestError.message;
+          }
+        });
+
+        input.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            modal.querySelector('.cancel-confirm-submit').click();
+          }
+        });
+      }
+
+      tbody.addEventListener('click', (e) => {
         const delBtn = e.target.closest('[data-delete-product]');
         if (!delBtn) return;
         const id = delBtn.getAttribute('data-delete-product');
-        if (!confirm('Delete this product permanently?')) return;
-        try {
-          await apiFetch(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
-          showToast('Product deleted', 'success');
-          loadProducts();
-        } catch (err) {
-          showToast(err.message, 'error');
-        }
+        const name = delBtn.getAttribute('data-delete-name');
+        openDeleteConfirmation(id, name);
       });
 
       loadProducts();

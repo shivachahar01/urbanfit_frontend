@@ -43,23 +43,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="product-gallery">
           <div class="product-main-image">
             <img id="main-product-img" src="${escapeHtml(gallery[0])}" alt="${escapeHtml(product.name)}" />
+            ${
+              gallery.length > 1
+                ? `
+                  <button type="button" class="product-gallery-arrow previous" data-gallery-direction="-1" aria-label="Previous product image">‹</button>
+                  <button type="button" class="product-gallery-arrow next" data-gallery-direction="1" aria-label="Next product image">›</button>
+                  <span class="product-gallery-count" id="product-gallery-count">1 / ${gallery.length}</span>
+                `
+                : ''
+            }
           </div>
-          ${
-            gallery.length > 1
-              ? `<div class="product-thumbs">
-                  ${gallery
-                    .slice(0, 3)
-                    .map(
-                      (img, i) => `
-                      <button type="button" class="thumb-btn ${i === 0 ? 'active' : ''}" data-thumb="${escapeHtml(img)}">
-                        <img src="${escapeHtml(img)}" alt="${escapeHtml(product.name)} view ${i + 1}" />
-                      </button>
-                    `
-                    )
-                    .join('')}
-                </div>`
-              : ''
-          }
         </div>
 
         <div class="product-info">
@@ -186,12 +179,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       </div>
     `;
 
-    // Thumbnail switching
-    container.querySelectorAll('.thumb-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        container.querySelectorAll('.thumb-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById('main-product-img').src = btn.getAttribute('data-thumb');
+    let galleryIndex = 0;
+    const mainImage = document.getElementById('main-product-img');
+    const galleryCount = document.getElementById('product-gallery-count');
+
+    function showGalleryImage(index) {
+      galleryIndex = (index + gallery.length) % gallery.length;
+      mainImage.src = gallery[galleryIndex];
+      if (galleryCount) {
+        galleryCount.textContent = `${galleryIndex + 1} / ${gallery.length}`;
+      }
+    }
+
+    container.querySelectorAll('[data-gallery-direction]').forEach((button) => {
+      button.addEventListener('click', () => {
+        showGalleryImage(galleryIndex + Number(button.dataset.galleryDirection));
       });
     });
 

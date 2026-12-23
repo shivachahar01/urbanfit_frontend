@@ -1,8 +1,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const heroSection = document.getElementById('hero-banner-section');
-  const spotlightSection = document.getElementById('spotlight-section');
   const featuredGrid = document.getElementById('featured-products-grid');
-  if (!heroSection && !spotlightSection && !featuredGrid) return;
+  if (!heroSection && !featuredGrid) return;
   const categoryStripTrack = document.querySelector('.category-strip-track');
   const categorySlideHint = document.querySelector('.category-slide-hint');
 
@@ -39,31 +38,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             ${escapeHtml(banner.ctaText || 'Shop Now')} →
           </a>
         </div>
-      `;
-    }
-
-    if (spotlightSection && banner) {
-      spotlightSection.innerHTML = `
-        <a href="${escapeHtml(banner.spotlightLeftLink || '/shop.html?category=Hoodies')}" class="spotlight-card">
-          <div class="spotlight-copy">
-            <span>${escapeHtml(banner.spotlightLeftSubtitle || 'New Collection')}</span>
-            <h3>${escapeHtml(banner.spotlightLeftTitle || 'Oversize Hoodie')}</h3>
-            <span class="spotlight-arrow">→</span>
-          </div>
-          <div class="spotlight-media">
-            <img src="${escapeHtml(banner.spotlightLeftImage || '/assets/images/oversize-hoodie-beige.jpg')}" alt="${escapeHtml(banner.spotlightLeftTitle)}" />
-          </div>
-        </a>
-        <a href="${escapeHtml(banner.spotlightRightLink || '/product.html?id=prod_solene_blazer')}" class="spotlight-card dark">
-          <div class="spotlight-copy">
-            <span>${escapeHtml(banner.spotlightRightSubtitle || 'Tailored Essentials')}</span>
-            <h3>${escapeHtml(banner.spotlightRightTitle || 'Solene Blazer')}</h3>
-            <span class="spotlight-arrow">→</span>
-          </div>
-          <div class="spotlight-media">
-            <img src="${escapeHtml(banner.spotlightRightImage || '/assets/images/solene-blazer.jpg')}" alt="${escapeHtml(banner.spotlightRightTitle)}" />
-          </div>
-        </a>
       `;
     }
 

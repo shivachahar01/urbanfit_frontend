@@ -36,7 +36,7 @@
 .tracking-progress {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   padding: 28px 14px 18px;
   background: var(--surface);
@@ -48,8 +48,8 @@
 .tracking-progress-line {
   position: absolute;
   top: 48px;
-  left: 16.66%;
-  right: 16.66%;
+  left: 12.5%;
+  right: 12.5%;
   height: 3px;
   background: #d8dbe0;
 }

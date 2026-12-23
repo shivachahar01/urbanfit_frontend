@@ -102,7 +102,7 @@
                     <button type="button" class="btn btn-outline btn-sm order-track-btn" data-track-order="${escapeHtml(o.id)}">
                       Track Order
                     </button>
-                    <button type="button" class="btn btn-outline btn-sm order-cancel-btn" data-cancel-order="${escapeHtml(o.id)}" ${o.status !== 'Processing' ? 'disabled' : ''} title="${o.status !== 'Processing' ? 'Only processing orders can be cancelled' : 'Cancel this order'}">
+                    <button type="button" class="btn btn-outline btn-sm order-cancel-btn" data-cancel-order="${escapeHtml(o.id)}" ${o.status !== 'Processing' && o.status !== 'Packed' ? 'disabled' : ''} title="${o.status !== 'Processing' && o.status !== 'Packed' ? 'Only new or packed orders can be cancelled' : 'Cancel this order'}">
                       Cancel Order
                     </button>
                   </div>
@@ -238,9 +238,17 @@
       const status = order.status === 'Pending' ? 'Processing' : order.status;
       const history = Array.isArray(order.statusHistory) ? order.statusHistory : [];
       const historyFor = (name) => history.find((item) => item.status === name);
-      const normalStatuses = ['Processing', 'Shipped', 'Delivered'];
+      const normalStatuses = ['Processing', 'Packed', 'Shipped', 'Delivered'];
       const completedCount =
-        status === 'Delivered' ? 3 : status === 'Shipped' ? 2 : status === 'Processing' ? 1 : 0;
+        status === 'Delivered'
+          ? 4
+          : status === 'Shipped'
+            ? 3
+            : status === 'Packed'
+              ? 2
+              : status === 'Processing'
+                ? 1
+                : 0;
       const cancelled = status === 'Cancelled';
       const cancellation =
         historyFor('Cancelled') ||
@@ -267,6 +275,12 @@
             : 'Evening';
       const estimatedLabel = `${estimated.split(',')[0]} (${deliveryWindow})`;
 
+      const stepLabels = {
+        Processing: 'New Order',
+        Packed: 'Packed',
+        Shipped: 'Shipped',
+        Delivered: 'Delivered'
+      };
       const steps = normalStatuses.map((name, index) => {
         const entry =
           historyFor(name) ||
@@ -285,7 +299,7 @@
         return `
           <div class="tracking-step ${isComplete ? 'completed' : ''} ${isActive ? 'active' : ''}">
             <div class="tracking-icon">${isComplete ? '✓' : index + 1}</div>
-            <strong>${name}</strong>
+            <strong>${stepLabels[name]}</strong>
             ${entry ? `<span>${escapeHtml(formatDateTime(entry.changedAt))}</span>` : '<span>Pending</span>'}
           </div>
         `;
@@ -316,7 +330,7 @@
         `}
         <div class="tracking-progress ${cancelled ? 'cancelled' : ''}">
           <div class="tracking-progress-line">
-            <span style="--progress:${cancelled ? 0 : (completedCount - 1) * 50}%"></span>
+            <span style="--progress:${cancelled ? 0 : (completedCount - 1) * 33.333}%"></span>
           </div>
           ${steps}
         </div>

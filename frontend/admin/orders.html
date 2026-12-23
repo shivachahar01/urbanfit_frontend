@@ -21,6 +21,7 @@
             <h2>Customer Orders</h2>
             <span style="font-size:13px; color:var(--ink-muted);">Live order status management</span>
           </div>
+          <div class="admin-order-filters" id="admin-order-filters" aria-label="Filter orders by status"></div>
           <div class="table-wrap">
             <table class="admin-table">
               <thead>
@@ -49,10 +50,64 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const tbody = document.getElementById('admin-orders-tbody');
-      const statuses = ['Processing', 'Shipped', 'Delivered', 'Cancelled'];
+      const statuses = ['Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+      const statusLabels = {
+        Processing: 'New Order',
+        Packed: 'Packed Order',
+        Shipped: 'Shipped Order',
+        Delivered: 'Delivered Order',
+        Cancelled: 'Cancelled'
+      };
+      const statusClasses = {
+        Processing: 'new',
+        Packed: 'packed',
+        Shipped: 'shipped',
+        Delivered: 'delivered',
+        Cancelled: 'cancelled'
+      };
+      let activeStatus = 'All';
+
+      function normalizeStatus(status) {
+        return status === 'Pending' ? 'Processing' : status;
+      }
+
+      function renderFilters(orders) {
+        const filters = document.getElementById('admin-order-filters');
+        const values = ['All', ...statuses];
+        filters.innerHTML = values.map((status) => {
+          const count =
+            status === 'All'
+              ? orders.length
+              : orders.filter((order) => normalizeStatus(order.status) === status).length;
+          const label = status === 'All' ? 'All Orders' : statusLabels[status];
+          const className = status === 'All' ? 'all' : statusClasses[status];
+          return `
+            <button type="button" class="admin-order-filter ${className} ${activeStatus === status ? 'active' : ''}" data-status-filter="${status}">
+              <span>${label}</span>
+              <strong>${count}</strong>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function applyStatusFilter() {
+        tbody.querySelectorAll('[data-order-row]').forEach((row) => {
+          const visible =
+            activeStatus === 'All' || row.dataset.orderStatus === activeStatus;
+          row.hidden = !visible;
+          const detailsRow = tbody.querySelector(
+            `[data-order-details="${row.dataset.orderId}"]`
+          );
+          if (detailsRow) {
+            detailsRow.hidden =
+              !visible || detailsRow.dataset.open !== 'true';
+          }
+        });
+      }
 
       async function loadOrders() {
         const orders = await apiFetch('/orders');
+        renderFilters(orders);
         tbody.innerHTML = orders.length
           ? orders
               .map((o) => {
@@ -62,39 +117,74 @@
                     : [o.shippingAddress?.street, o.shippingAddress?.city, o.shippingAddress?.state, o.shippingAddress?.zip]
                         .filter(Boolean)
                         .join(', ');
-                const currentStatus = o.status === 'Pending' ? 'Processing' : o.status;
+                const currentStatus = normalizeStatus(o.status);
+                const detailsId = `customer-details-${escapeHtml(o.id)}`;
                 return `
-                  <tr>
-                    <td>
+                  <tr data-order-row data-order-id="${escapeHtml(o.id)}" data-order-status="${currentStatus}">
+                    <td data-mobile-label="Order ID">
                       <strong>${escapeHtml(o.id)}</strong>
-                      <div style="font-size:11px; color:var(--ink-muted);">${new Date(o.createdAt).toLocaleString()}</div>
+                      <div class="admin-order-date">${escapeHtml(formatDateTime(o.createdAt))}</div>
                     </td>
-                    <td>
-                      <strong>${escapeHtml(o.customerName)}</strong>
-                      <div style="font-size:12px; color:var(--ink-muted);">${escapeHtml(o.customerPhone)}</div>
-                      <div style="font-size:12px; color:var(--ink-muted);">${escapeHtml(o.customerEmail || '')}</div>
+                    <td data-mobile-label="Customer">
+                      <button type="button" class="admin-customer-toggle" data-customer-details="${detailsId}" aria-expanded="false" aria-controls="${detailsId}">
+                        ${escapeHtml(o.customerName)}
+                        <span aria-hidden="true">⌄</span>
+                      </button>
                     </td>
-                    <td style="max-width:220px; font-size:12px;">${escapeHtml(addr)}</td>
-                    <td style="font-size:12px;">
+                    <td class="admin-order-address" data-mobile-label="Shipping Address">${escapeHtml(addr)}</td>
+                    <td class="admin-order-items" data-mobile-label="Items">
                       ${o.items.map((i) => `<div>${i.quantity}x ${escapeHtml(i.name)} (${escapeHtml(i.size)}, ${escapeHtml(i.color)})</div>`).join('')}
                     </td>
-                    <td>
+                    <td data-mobile-label="Total">
                       <strong>${formatPrice(o.total)}</strong>
-                      <div style="font-size:11px; color:var(--ink-muted);">${escapeHtml(o.paymentMethod)}</div>
+                      <div class="admin-order-payment">${escapeHtml(o.paymentMethod)}</div>
                     </td>
-                    <td>
+                    <td data-mobile-label="Status">
+                      <span class="admin-status-badge ${statusClasses[currentStatus]}">${statusLabels[currentStatus]}</span>
                       <select class="sort-select" data-order-status="${escapeHtml(o.id)}">
                         ${statuses
-                          .map((s) => `<option value="${s}" ${currentStatus === s ? 'selected' : ''}>${s}</option>`)
+                          .map((s) => `<option value="${s}" ${currentStatus === s ? 'selected' : ''}>${statusLabels[s]}</option>`)
                           .join('')}
                       </select>
+                    </td>
+                  </tr>
+                  <tr id="${detailsId}" data-order-details="${escapeHtml(o.id)}" class="admin-customer-details" hidden>
+                    <td colspan="6">
+                      <div class="admin-customer-details-grid">
+                        <span><strong>Phone:</strong> ${escapeHtml(o.customerPhone)}</span>
+                        <span><strong>Email:</strong> ${escapeHtml(o.customerEmail || 'N/A')}</span>
+                        <span><strong>Shipping:</strong> ${escapeHtml(addr)}</span>
+                      </div>
                     </td>
                   </tr>
                 `;
               })
               .join('')
           : '<tr><td colspan="6" style="text-align:center; padding:24px;">No orders placed yet.</td></tr>';
+        applyStatusFilter();
       }
+
+      document.getElementById('admin-order-filters').addEventListener('click', (event) => {
+        const filter = event.target.closest('[data-status-filter]');
+        if (!filter) return;
+        activeStatus = filter.dataset.statusFilter;
+        document.querySelectorAll('[data-status-filter]').forEach((button) => {
+          button.classList.toggle('active', button === filter);
+        });
+        applyStatusFilter();
+      });
+
+      tbody.addEventListener('click', (event) => {
+        const toggle = event.target.closest('[data-customer-details]');
+        if (!toggle) return;
+        const details = document.getElementById(toggle.dataset.customerDetails);
+        if (!details) return;
+        const expanded = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!expanded));
+        details.hidden = expanded;
+        details.dataset.open = String(!expanded);
+        toggle.classList.toggle('open', !expanded);
+      });
 
       tbody.addEventListener('change', async (e) => {
         const sel = e.target.closest('[data-order-status]');

@@ -82,8 +82,8 @@
                 <input type="text" id="p-image" name="image" value="/assets/images/oversize-hoodie-beige.jpg" />
               </div>
               <div class="form-group">
-                <label for="p-image-file">Upload Product Image</label>
-                <input type="file" id="p-image-file" accept="image/*" />
+                <label for="p-image-file">Upload Product Images (first image becomes primary)</label>
+                <input type="file" id="p-image-file" accept="image/*" multiple />
               </div>
               <div class="form-group">
                 <label>Image Preview</label>
@@ -133,13 +133,25 @@
       });
 
       fileInput.addEventListener('change', async () => {
-        const file = fileInput.files[0];
-        if (!file) return;
+        const files = Array.from(fileInput.files || []);
+        if (!files.length) return;
         try {
-          const url = await uploadAdminImage(file, 'product');
-          imgInput.value = url;
-          imgPreview.src = url;
-          showToast('Image uploaded!', 'success');
+          const uploadedUrls = [];
+          for (const file of files) {
+            uploadedUrls.push(await uploadAdminImage(file, 'product'));
+          }
+
+          const existingGallery = form.gallery.value
+            .split(',')
+            .map((url) => url.trim())
+            .filter(Boolean);
+          imgInput.value = uploadedUrls[0];
+          imgPreview.src = uploadedUrls[0];
+          form.gallery.value = [
+            ...uploadedUrls.slice(1),
+            ...existingGallery.filter((url) => !uploadedUrls.includes(url))
+          ].join(', ');
+          showToast(`${uploadedUrls.length} image${uploadedUrls.length === 1 ? '' : 's'} uploaded in order!`, 'success');
         } catch (err) {
           showToast(err.message, 'error');
         }
