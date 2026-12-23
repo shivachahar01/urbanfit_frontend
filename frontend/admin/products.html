@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manage Products — UrbanFit Admin</title>
+  <link rel="icon" href="/assets/icons/urbanfit-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/cart.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body data-admin-page="products">
+  <div class="admin-shell">
+    <div id="admin-sidebar-mount"></div>
+    <div class="admin-main">
+      <div id="admin-topbar-mount"></div>
+
+      <div class="admin-content">
+        <div class="admin-panel">
+          <div class="admin-panel-header">
+            <h2>All Store Products</h2>
+            <a href="/admin/add-product.html" class="btn btn-navy btn-sm">+ Add New Product</a>
+          </div>
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Image</th>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Comparing Price</th>
+                  <th>Stock</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-products-tbody">
+                <tr><td colspan="7" style="text-align:center; padding:24px;">Loading products...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const tbody = document.getElementById('admin-products-tbody');
+
+      async function loadProducts() {
+        const products = await apiFetch('/products');
+        tbody.innerHTML = products.length
+          ? products
+              .map(
+                (p) => `
+              <tr>
+                <td><img class="table-thumb" src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" /></td>
+                <td>
+                  <strong>${escapeHtml(p.name)}</strong>
+                  <div style="font-size:12px; color:var(--ink-muted); max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    ${escapeHtml(p.description)}
+                  </div>
+                </td>
+                <td>${escapeHtml(p.category)}</td>
+                <td><strong>${formatPrice(p.price)}</strong></td>
+                <td>${p.comparePrice ? `<span style="text-decoration:line-through; color:var(--ink-muted);">${formatPrice(p.comparePrice)}</span>` : '—'}</td>
+                <td>${p.stock ?? 0}</td>
+                <td>
+                  <div style="display:flex; gap:8px;">
+                    <a href="/admin/edit-product.html?id=${encodeURIComponent(p.id)}" class="btn btn-outline btn-sm">Edit</a>
+                    <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);" data-delete-product="${escapeHtml(p.id)}">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            `
+              )
+              .join('')
+          : '<tr><td colspan="7" style="text-align:center; padding:24px;">No products found.</td></tr>';
+      }
+
+      tbody.addEventListener('click', async (e) => {
+        const delBtn = e.target.closest('[data-delete-product]');
+        if (!delBtn) return;
+        const id = delBtn.getAttribute('data-delete-product');
+        if (!confirm('Delete this product permanently?')) return;
+        try {
+          await apiFetch(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          showToast('Product deleted', 'success');
+          loadProducts();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      loadProducts();
+    });
+  </script>
+</body>
+</html>

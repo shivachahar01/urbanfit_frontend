@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Profile — UrbanFit</title>
+  <link rel="icon" href="/assets/icons/urbanfit-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/navbar.css" />
+  <link rel="stylesheet" href="/css/cart.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+  <link rel="stylesheet" href="/css/profile.css" />
+</head>
+<body>
+  <div id="site-header-mount"></div>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="profile-dashboard">
+        <aside class="profile-sidebar">
+          <div class="profile-user">
+            <div class="profile-avatar" id="profile-avatar">U</div>
+            <span>Hello,</span>
+            <strong id="profile-user-name">Your Account</strong>
+          </div>
+          <nav class="profile-menu" aria-label="Profile dashboard">
+            <a href="/orders.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h8M9 17h6"/></svg>
+              My Orders
+            </a>
+            <a href="/profile.html" class="active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+              Profile Information
+            </a>
+            <a href="/wishlist.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              My Favorites
+            </a>
+            <a href="/cart.html">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
+              Shopping Cart
+            </a>
+            <button type="button" id="logout-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>
+              Sign Out
+            </button>
+          </nav>
+        </aside>
+
+        <div class="profile-main">
+          <section class="profile-panel">
+            <div class="profile-panel-header">
+              <div>
+                <h1>Personal Information</h1>
+                <p>Update your contact details and delivery address.</p>
+              </div>
+            </div>
+            <form id="profile-form">
+              <div class="profile-form-grid">
+                <div class="form-group">
+                  <label for="prof-name">Full Name</label>
+                  <input type="text" id="prof-name" name="name" required />
+                </div>
+                <div class="form-group">
+                  <label for="prof-email">Email Address</label>
+                  <input type="email" id="prof-email" disabled />
+                </div>
+                <div class="form-group">
+                  <label for="prof-phone">Mobile Number</label>
+                  <input type="tel" id="prof-phone" name="phone" />
+                </div>
+                <div class="form-group full">
+                  <label for="prof-address">Default Delivery Address</label>
+                  <textarea id="prof-address" name="address" rows="3"></textarea>
+                </div>
+              </div>
+              <div class="profile-form-actions">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="profile-panel">
+            <div class="profile-panel-header">
+              <div>
+                <h2>Recent Orders</h2>
+                <p>Your latest purchases and order status.</p>
+              </div>
+              <a href="/orders.html" class="section-link">View All →</a>
+            </div>
+            <div id="profile-orders-mount" class="profile-order-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer-mount"></div>
+
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const dashboard = document.querySelector('.profile-dashboard');
+      const form = document.getElementById('profile-form');
+      const ordersMount = document.getElementById('profile-orders-mount');
+      if (!form || !ordersMount) return;
+
+      if (!Store.getToken()) {
+        dashboard.innerHTML = `
+          <section class="profile-login-required">
+            <div class="profile-login-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 21a8 8 0 0 1 16 0"/>
+              </svg>
+            </div>
+            <h1>Login Required</h1>
+            <p>Login with us to continue viewing your profile, orders and account settings.</p>
+            <a href="/login.html?returnTo=%2Fprofile.html" class="btn btn-sand profile-login-btn">Login Now</a>
+          </section>
+        `;
+        return;
+      }
+
+      document.getElementById('logout-btn').addEventListener('click', () => {
+        Store.clearAuth();
+        window.location.href = '/index.html';
+      });
+
+      try {
+        const [{ user }, orders] = await Promise.all([
+          apiFetch('/auth/me'),
+          apiFetch('/orders/my')
+        ]);
+        Store.setAuth(user, Store.getToken());
+        const name = user.name || 'Your Account';
+        document.getElementById('profile-user-name').textContent = name;
+        document.getElementById('profile-avatar').textContent =
+          name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
+        document.getElementById('prof-name').value = user.name || '';
+        document.getElementById('prof-email').value = user.email || '';
+        document.getElementById('prof-phone').value = user.phone || '';
+        document.getElementById('prof-address').value = user.address || '';
+
+        ordersMount.innerHTML = orders.length
+          ? orders.slice(0, 4).map((o) => `
+              <div class="profile-order-card">
+                <div class="order-history-top">
+                  <strong>${escapeHtml(o.id)}</strong>
+                  <span class="status-badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+                </div>
+                <div class="profile-order-meta">
+                  ${o.items.map((i) => `${i.quantity}x ${escapeHtml(i.name)}`).join(', ')}
+                </div>
+                <div class="profile-order-total">${formatPrice(o.total)}</div>
+              </div>
+            `).join('')
+          : '<div class="empty-state"><p>You have not placed any orders yet.</p></div>';
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const res = await apiFetch('/auth/profile', {
+            method: 'PUT',
+            body: JSON.stringify({
+              name: form.name.value.trim(),
+              phone: form.phone.value.trim(),
+              address: form.address.value.trim()
+            })
+          });
+          Store.setAuth(res.user, Store.getToken());
+          showToast('Profile updated!', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

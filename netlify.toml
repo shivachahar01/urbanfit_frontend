@@ -1,0 +1,7 @@
+[build]
+publish = "frontend"
+command = "node scripts/netlify-build.js"
+
+[build.environment]
+NODE_VERSION = "20"
+

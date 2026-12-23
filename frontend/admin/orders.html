@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orders — UrbanFit Admin</title>
+  <link rel="icon" href="/assets/icons/urbanfit-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/cart.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body data-admin-page="orders">
+  <div class="admin-shell">
+    <div id="admin-sidebar-mount"></div>
+    <div class="admin-main">
+      <div id="admin-topbar-mount"></div>
+
+      <div class="admin-content">
+        <div class="admin-panel">
+          <div class="admin-panel-header">
+            <h2>Customer Orders</h2>
+            <span style="font-size:13px; color:var(--ink-muted);">Live order status management</span>
+          </div>
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer</th>
+                  <th>Shipping Address</th>
+                  <th>Items</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="admin-orders-tbody">
+                <tr><td colspan="6" style="text-align:center; padding:24px;">Loading orders...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const tbody = document.getElementById('admin-orders-tbody');
+      const statuses = ['Processing', 'Shipped', 'Delivered', 'Cancelled'];
+
+      async function loadOrders() {
+        const orders = await apiFetch('/orders');
+        tbody.innerHTML = orders.length
+          ? orders
+              .map((o) => {
+                const addr =
+                  typeof o.shippingAddress === 'string'
+                    ? o.shippingAddress
+                    : [o.shippingAddress?.street, o.shippingAddress?.city, o.shippingAddress?.state, o.shippingAddress?.zip]
+                        .filter(Boolean)
+                        .join(', ');
+                const currentStatus = o.status === 'Pending' ? 'Processing' : o.status;
+                return `
+                  <tr>
+                    <td>
+                      <strong>${escapeHtml(o.id)}</strong>
+                      <div style="font-size:11px; color:var(--ink-muted);">${new Date(o.createdAt).toLocaleString()}</div>
+                    </td>
+                    <td>
+                      <strong>${escapeHtml(o.customerName)}</strong>
+                      <div style="font-size:12px; color:var(--ink-muted);">${escapeHtml(o.customerPhone)}</div>
+                      <div style="font-size:12px; color:var(--ink-muted);">${escapeHtml(o.customerEmail || '')}</div>
+                    </td>
+                    <td style="max-width:220px; font-size:12px;">${escapeHtml(addr)}</td>
+                    <td style="font-size:12px;">
+                      ${o.items.map((i) => `<div>${i.quantity}x ${escapeHtml(i.name)} (${escapeHtml(i.size)}, ${escapeHtml(i.color)})</div>`).join('')}
+                    </td>
+                    <td>
+                      <strong>${formatPrice(o.total)}</strong>
+                      <div style="font-size:11px; color:var(--ink-muted);">${escapeHtml(o.paymentMethod)}</div>
+                    </td>
+                    <td>
+                      <select class="sort-select" data-order-status="${escapeHtml(o.id)}">
+                        ${statuses
+                          .map((s) => `<option value="${s}" ${currentStatus === s ? 'selected' : ''}>${s}</option>`)
+                          .join('')}
+                      </select>
+                    </td>
+                  </tr>
+                `;
+              })
+              .join('')
+          : '<tr><td colspan="6" style="text-align:center; padding:24px;">No orders placed yet.</td></tr>';
+      }
+
+      tbody.addEventListener('change', async (e) => {
+        const sel = e.target.closest('[data-order-status]');
+        if (!sel) return;
+        const id = sel.getAttribute('data-order-status');
+        try {
+          await apiFetch(`/orders/${encodeURIComponent(id)}/status`, {
+            method: 'PUT',
+            body: JSON.stringify({ status: sel.value })
+          });
+          showToast(`Order ${id} marked ${sel.value}`, 'success');
+          await loadOrders();
+          window.AdminShared?.loadNotifications();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      window.refreshAdminPage = loadOrders;
+      loadOrders();
+    });
+  </script>
+</body>
+</html>

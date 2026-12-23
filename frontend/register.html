@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — UrbanFit</title>
+  <link rel="icon" href="/assets/icons/urbanfit-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/navbar.css" />
+  <link rel="stylesheet" href="/css/cart.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+</head>
+<body>
+  <div id="site-header-mount"></div>
+
+  <main class="main-content">
+    <div class="auth-wrapper">
+      <div class="auth-card">
+        <h1>Create account</h1>
+        <p class="auth-subtitle">Join UrbanFit for faster checkout and order tracking.</p>
+
+        <form id="register-form">
+          <div class="form-group">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" name="name" required placeholder="Your full name" />
+          </div>
+          <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" name="email" required placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" name="phone" placeholder="+91 98765 43210" />
+          </div>
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required minlength="4" placeholder="Create a password" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+        </form>
+
+        <p class="auth-footer">
+          Already have an account? <a id="sign-in-link" href="/login.html">Sign in</a>
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer-mount"></div>
+
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const signInLink = document.getElementById('sign-in-link');
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      if (signInLink && returnTo) {
+        signInLink.href = `/login.html?returnTo=${encodeURIComponent(returnTo)}`;
+      }
+    });
+  </script>
+</body>
+</html>

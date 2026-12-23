@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — UrbanFit</title>
+  <link rel="icon" href="/assets/icons/urbanfit-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/cart.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body data-admin-page="dashboard">
+  <div class="admin-shell">
+    <div id="admin-sidebar-mount"></div>
+    <div class="admin-main">
+      <div id="admin-topbar-mount"></div>
+
+      <div class="admin-content">
+        <!-- Key Stats -->
+        <section class="stats-grid" id="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Revenue</div><div class="stat-value" id="stat-revenue">₹0</div></div>
+          <div class="stat-card"><div class="stat-label">Total Orders</div><div class="stat-value" id="stat-orders">0</div></div>
+          <div class="stat-card"><div class="stat-label">Products</div><div class="stat-value" id="stat-products">0</div></div>
+          <div class="stat-card"><div class="stat-label">Unread Order Alerts</div><div class="stat-value" id="stat-unread">0</div></div>
+        </section>
+
+        <div class="dashboard-split">
+          <!-- Website Banner Editor -->
+          <section class="admin-panel">
+            <div class="admin-panel-header">
+              <h2>Website Banner &amp; Storefront Editor</h2>
+              <a href="/index.html" target="_blank" class="btn btn-outline btn-sm">Preview Store ↗</a>
+            </div>
+            <form id="banner-editor-form">
+              <div class="form-grid">
+                <div class="form-group full">
+                  <label for="b-announcement">Top Announcement Bar Text</label>
+                  <input type="text" id="b-announcement" name="announcementText" />
+                </div>
+                <div class="form-group">
+                  <label for="b-badge">Hero Badge</label>
+                  <input type="text" id="b-badge" name="badge" />
+                </div>
+                <div class="form-group">
+                  <label for="b-title">Hero Banner Title</label>
+                  <input type="text" id="b-title" name="title" required />
+                </div>
+                <div class="form-group full">
+                  <label for="b-subtitle">Hero Banner Subtitle</label>
+                  <textarea id="b-subtitle" name="subtitle" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="b-ctaText">Button Text</label>
+                  <input type="text" id="b-ctaText" name="ctaText" />
+                </div>
+                <div class="form-group">
+                  <label for="b-ctaLink">Button Link</label>
+                  <input type="text" id="b-ctaLink" name="ctaLink" />
+                </div>
+                <div class="form-group full">
+                  <label for="b-image">Hero Banner Image URL (or Upload Below)</label>
+                  <input type="text" id="b-image" name="image" />
+                </div>
+                <div class="form-group">
+                  <label for="b-image-file">Upload New Banner Image</label>
+                  <input type="file" id="b-image-file" accept="image/*" />
+                </div>
+                <div class="form-group">
+                  <label>Live Banner Preview</label>
+                  <div class="image-preview-box" style="width:100%; height:96px;">
+                    <img id="b-image-preview" src="/assets/banners/hero-hoodie-banner.jpg" alt="Banner preview" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="b-left-title">Spotlight Card 1 Title</label>
+                  <input type="text" id="b-left-title" name="spotlightLeftTitle" />
+                </div>
+                <div class="form-group">
+                  <label for="b-right-title">Spotlight Card 2 Title</label>
+                  <input type="text" id="b-right-title" name="spotlightRightTitle" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-navy" style="margin-top: 8px;">Save Banner Changes</button>
+            </form>
+          </section>
+
+          <!-- Live Order Notification Corner -->
+          <section class="admin-panel">
+            <div class="admin-panel-header">
+              <h2>Order Notification Corner</h2>
+              <a href="/admin/orders.html" class="section-link">All Orders →</a>
+            </div>
+            <div id="dashboard-notif-corner" style="display:flex; flex-direction:column; gap:10px; max-height:580px; overflow-y:auto;">
+              <p style="color:var(--ink-muted); font-size:13px;">Loading incoming orders...</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      async function loadStats() {
+        const stats = await apiFetch('/admin/stats');
+        document.getElementById('stat-revenue').textContent = formatPrice(stats.totalRevenue);
+        document.getElementById('stat-orders').textContent = stats.totalOrders;
+        document.getElementById('stat-products').textContent = stats.totalProducts;
+        document.getElementById('stat-unread').textContent = stats.unreadNotifications;
+      }
+
+      window.refreshAdminPage = loadStats;
+      loadStats();
+
+      // Load banner settings
+      const bannerForm = document.getElementById('banner-editor-form');
+      const imgInput = document.getElementById('b-image');
+      const imgPreview = document.getElementById('b-image-preview');
+      const fileInput = document.getElementById('b-image-file');
+
+      const banner = await apiFetch('/banner');
+      for (const key of [
+        'announcementText',
+        'badge',
+        'title',
+        'subtitle',
+        'ctaText',
+        'ctaLink',
+        'image',
+        'spotlightLeftTitle',
+        'spotlightRightTitle'
+      ]) {
+        if (bannerForm[key]) bannerForm[key].value = banner[key] || '';
+      }
+      if (banner.image) imgPreview.src = banner.image;
+
+      imgInput.addEventListener('input', () => {
+        if (imgInput.value.trim()) imgPreview.src = imgInput.value.trim();
+      });
+
+      fileInput.addEventListener('change', async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+        try {
+          const url = await uploadAdminImage(file, 'banner');
+          imgInput.value = url;
+          imgPreview.src = url;
+          showToast('Banner image uploaded!', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      bannerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await apiFetch('/banner', {
+            method: 'PUT',
+            body: JSON.stringify({
+              announcementText: bannerForm.announcementText.value.trim(),
+              badge: bannerForm.badge.value.trim(),
+              title: bannerForm.title.value.trim(),
+              subtitle: bannerForm.subtitle.value.trim(),
+              ctaText: bannerForm.ctaText.value.trim(),
+              ctaLink: bannerForm.ctaLink.value.trim(),
+              image: bannerForm.image.value.trim(),
+              spotlightLeftTitle: bannerForm.spotlightLeftTitle.value.trim(),
+              spotlightRightTitle: bannerForm.spotlightRightTitle.value.trim()
+            })
+          });
+          showToast('Website banner updated live!', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

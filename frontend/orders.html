@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Orders — UrbanFit</title>
+  <link rel="icon" href="/assets/icons/urbanfit-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/navbar.css" />
+  <link rel="stylesheet" href="/css/cart.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+  <link rel="stylesheet" href="/css/order-tracking.css" />
+</head>
+<body>
+  <div id="site-header-mount"></div>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="page-heading">
+        <h1>My Orders</h1>
+        <p>Track the status and details of your UrbanFit purchases.</p>
+      </div>
+      <div id="orders-list-mount"></div>
+    </div>
+  </main>
+
+  <div id="site-footer-mount"></div>
+
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const mount = document.getElementById('orders-list-mount');
+      if (!mount) return;
+      if (!Store.getToken()) {
+        mount.innerHTML = `
+          <div class="empty-state">
+            <h3>Sign in to view your orders</h3>
+            <p style="margin-bottom:16px;">Log in with your customer account to view order history.</p>
+            <a href="/login.html" class="btn btn-primary">Sign In</a>
+          </div>
+        `;
+        return;
+      }
+      try {
+        const orders = await apiFetch('/orders/my');
+        const trackingId = new URLSearchParams(window.location.search).get('track');
+        const selectedOrder = trackingId
+          ? orders.find((order) => order.id === trackingId)
+          : null;
+
+        if (trackingId && !selectedOrder) {
+          mount.innerHTML = '<div class="empty-state"><h3>Order not found</h3><p>This order is not available in your account.</p></div>';
+          return;
+        }
+
+        mount.innerHTML = selectedOrder
+          ? renderTracking(selectedOrder)
+          : orders.length
+          ? orders.map((o) => `
+              <div class="order-history-card">
+                <div class="order-history-top">
+                  <div>
+                    <strong>${escapeHtml(o.id)}</strong>
+                    <span style="font-size:12px; color:var(--ink-muted); margin-left:10px;">
+                      ${escapeHtml(formatDateTime(o.createdAt))}
+                    </span>
+                  </div>
+                  <span class="status-badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+                </div>
+                <div class="order-items-list">
+                  ${o.items.map((i, index) => {
+                    const detailsId = `order-details-${escapeHtml(o.id)}-${index}`;
+                    return `
+                      <div class="order-item">
+                        <div class="order-item-summary" data-item-details="${detailsId}" data-product-id="${escapeHtml(i.productId)}" aria-expanded="false" aria-controls="${detailsId}" role="button" tabindex="0">
+                          <img src="${escapeHtml(i.image || '/assets/icons/urbanfit-logo.svg')}" alt="${escapeHtml(i.name)}" loading="lazy" />
+                          <span class="order-item-copy">
+                            <strong>${escapeHtml(i.name)}</strong>
+                            <span>Color: ${escapeHtml(i.color || 'Default')}</span>
+                          </span>
+                          <span class="order-item-price">${formatPrice(i.price * i.quantity)}</span>
+                          <span class="order-item-chevron" aria-hidden="true">⌄</span>
+                        </div>
+                        <div id="${detailsId}" class="order-item-details" hidden>
+                          <span><strong>Quantity:</strong> ${i.quantity}</span>
+                          <span><strong>Size:</strong> ${escapeHtml(i.size || 'M')}</span>
+                          <span><strong>Color:</strong> ${escapeHtml(i.color || 'Default')}</span>
+                          <span><strong>Unit Price:</strong> ${formatPrice(i.price)}</span>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+                <div class="order-card-footer">
+                  <div class="order-payment-summary">
+                    <span class="order-payment-label">Payment: ${escapeHtml(o.paymentMethod)}</span>
+                    <strong class="order-total-label">Total: ${formatPrice(o.total)}</strong>
+                  </div>
+                  <div class="order-card-actions">
+                    <button type="button" class="btn btn-outline btn-sm order-track-btn" data-track-order="${escapeHtml(o.id)}">
+                      Track Order
+                    </button>
+                    <button type="button" class="btn btn-outline btn-sm order-cancel-btn" data-cancel-order="${escapeHtml(o.id)}" ${o.status !== 'Processing' ? 'disabled' : ''} title="${o.status !== 'Processing' ? 'Only processing orders can be cancelled' : 'Cancel this order'}">
+                      Cancel Order
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `).join('')
+          : '<div class="empty-state"><h3>No orders yet</h3><p>Start shopping to see your orders here.</p></div>';
+
+        if (trackingId) {
+          setInterval(async () => {
+            try {
+              const latestOrders = await apiFetch('/orders/my');
+              const latestOrder = latestOrders.find((order) => order.id === trackingId);
+              if (latestOrder) mount.innerHTML = renderTracking(latestOrder);
+            } catch (error) {
+              console.error('[UrbanFit tracking]', error);
+            }
+          }, 15000);
+        }
+
+        mount.addEventListener('click', (event) => {
+          const itemButton = event.target.closest('[data-item-details]');
+          if (itemButton) {
+            const productId = itemButton.dataset.productId;
+            const clickedChevron = event.target.closest('.order-item-chevron');
+            if (productId && !clickedChevron) {
+              window.location.href = `/product.html?id=${encodeURIComponent(productId)}`;
+              return;
+            }
+
+            const details = document.getElementById(itemButton.dataset.itemDetails);
+            if (details) {
+              const expanded = itemButton.getAttribute('aria-expanded') === 'true';
+              itemButton.setAttribute('aria-expanded', String(!expanded));
+              details.hidden = expanded;
+              itemButton.classList.toggle('open', !expanded);
+            }
+            return;
+          }
+
+          const cancelButton = event.target.closest('[data-cancel-order]');
+          if (cancelButton) {
+            openCancelConfirmation(cancelButton.dataset.cancelOrder);
+            return;
+          }
+
+          const button = event.target.closest('[data-track-order]');
+          if (!button) return;
+          window.location.href = `/orders.html?track=${encodeURIComponent(button.dataset.trackOrder)}`;
+        });
+
+        mount.addEventListener('keydown', (event) => {
+          const itemButton = event.target.closest('[data-item-details]');
+          if (!itemButton || (event.key !== 'Enter' && event.key !== ' ')) return;
+          event.preventDefault();
+          itemButton.click();
+        });
+      } catch (err) {
+        mount.innerHTML = `<div class="empty-state"><p>${escapeHtml(err.message)}</p></div>`;
+      }
+    });
+
+    function openCancelConfirmation(orderId) {
+      const first = Math.floor(Math.random() * 8) + 2;
+      const second = Math.floor(Math.random() * 8) + 2;
+      const answer = first + second;
+
+      const modal = document.createElement('div');
+      modal.className = 'cancel-confirm-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'cancel-confirm-title');
+      modal.innerHTML = `
+        <div class="cancel-confirm-card">
+          <button type="button" class="cancel-confirm-close" aria-label="Close cancellation popup">×</button>
+          <div class="cancel-confirm-icon" aria-hidden="true">!</div>
+          <h2 id="cancel-confirm-title">Cancel this order?</h2>
+          <p>To confirm cancellation, solve this quick captcha:</p>
+          <div class="cancel-captcha">${first} + ${second} = ?</div>
+          <label for="cancel-captcha-answer">Your answer</label>
+          <input id="cancel-captcha-answer" type="number" inputmode="numeric" autocomplete="off" />
+          <p class="cancel-captcha-error" aria-live="polite"></p>
+          <div class="cancel-confirm-actions">
+            <button type="button" class="btn btn-outline cancel-confirm-back">Go Back</button>
+            <button type="button" class="btn btn-primary cancel-confirm-submit">Confirm Cancel</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(modal);
+      const input = modal.querySelector('#cancel-captcha-answer');
+      const error = modal.querySelector('.cancel-captcha-error');
+      input.focus();
+
+      const close = () => modal.remove();
+      modal.querySelector('.cancel-confirm-close').addEventListener('click', close);
+      modal.querySelector('.cancel-confirm-back').addEventListener('click', close);
+      modal.addEventListener('click', (event) => {
+        if (event.target === modal) close();
+      });
+
+      modal.querySelector('.cancel-confirm-submit').addEventListener('click', async () => {
+        if (Number(input.value) !== answer) {
+          error.textContent = 'Incorrect answer. Please try again.';
+          input.setAttribute('aria-invalid', 'true');
+          input.focus();
+          return;
+        }
+
+        error.textContent = '';
+        input.removeAttribute('aria-invalid');
+        try {
+          await apiFetch(
+            `/orders/my/${encodeURIComponent(orderId)}/cancel`,
+            { method: 'PUT' }
+          );
+          close();
+          showToast('Order cancelled successfully', 'success');
+          window.location.reload();
+        } catch (requestError) {
+          error.textContent = requestError.message;
+        }
+      });
+
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          modal.querySelector('.cancel-confirm-submit').click();
+        }
+      });
+    }
+
+    function renderTracking(order) {
+      const status = order.status === 'Pending' ? 'Processing' : order.status;
+      const history = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+      const historyFor = (name) => history.find((item) => item.status === name);
+      const normalStatuses = ['Processing', 'Shipped', 'Delivered'];
+      const completedCount =
+        status === 'Delivered' ? 3 : status === 'Shipped' ? 2 : status === 'Processing' ? 1 : 0;
+      const cancelled = status === 'Cancelled';
+      const cancellation =
+        historyFor('Cancelled') ||
+        (cancelled ? { changedAt: order.updatedAt || order.createdAt } : null);
+      const estimated = order.estimatedDeliveryAt
+        ? formatDateTime(order.estimatedDeliveryAt)
+        : formatDateTime(new Date(new Date(order.createdAt).getTime() + 5 * 86400000).toISOString());
+      const estimatedDate = new Date(
+        order.estimatedDeliveryAt ||
+          new Date(new Date(order.createdAt).getTime() + 5 * 86400000).toISOString()
+      );
+      const estimatedHour = Number(
+        new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: 'numeric',
+          hourCycle: 'h23'
+        }).format(estimatedDate)
+      );
+      const deliveryWindow =
+        estimatedHour < 12
+          ? 'Morning'
+          : estimatedHour < 17
+            ? 'Afternoon'
+            : 'Evening';
+      const estimatedLabel = `${estimated.split(',')[0]} (${deliveryWindow})`;
+
+      const steps = normalStatuses.map((name, index) => {
+        const entry =
+          historyFor(name) ||
+          (name === 'Processing'
+            ? { changedAt: order.createdAt }
+            : status === 'Shipped' && name === 'Shipped'
+              ? { changedAt: order.updatedAt || order.createdAt }
+              : status === 'Delivered' && name !== 'Processing'
+                ? { changedAt: order.updatedAt || order.createdAt }
+                : null);
+        const isComplete =
+          !cancelled &&
+          (status === 'Delivered' || index < completedCount - 1);
+        const isActive =
+          !cancelled && status !== 'Delivered' && completedCount === index + 1;
+        return `
+          <div class="tracking-step ${isComplete ? 'completed' : ''} ${isActive ? 'active' : ''}">
+            <div class="tracking-icon">${isComplete ? '✓' : index + 1}</div>
+            <strong>${name}</strong>
+            ${entry ? `<span>${escapeHtml(formatDateTime(entry.changedAt))}</span>` : '<span>Pending</span>'}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="tracking-header">
+          <a href="/orders.html" class="section-link">← Back to My Orders</a>
+          <div>
+            <span>Tracking ID</span>
+            <strong>${escapeHtml(order.id)}</strong>
+          </div>
+          <span class="status-badge ${cancelled ? 'Cancelled' : status}">${escapeHtml(status)}</span>
+        </div>
+        ${cancelled ? `
+          <div class="tracking-cancelled">
+            <div class="tracking-cancel-icon">×</div>
+            <div>
+              <strong>Order Cancelled</strong>
+              <p>${cancellation ? escapeHtml(formatDateTime(cancellation.changedAt)) : 'Cancellation date unavailable'}</p>
+            </div>
+          </div>
+        ` : `
+          <div class="tracking-estimate">
+            <span>Estimated delivery</span>
+            <strong>${escapeHtml(estimatedLabel)}</strong>
+          </div>
+        `}
+        <div class="tracking-progress ${cancelled ? 'cancelled' : ''}">
+          <div class="tracking-progress-line">
+            <span style="--progress:${cancelled ? 0 : (completedCount - 1) * 50}%"></span>
+          </div>
+          ${steps}
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>

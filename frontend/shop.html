@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop All — UrbanFit</title>
+  <link rel="icon" href="/assets/icons/urbanfit-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/navbar.css" />
+  <link rel="stylesheet" href="/css/shop.css" />
+</head>
+<body>
+  <div id="site-header-mount"></div>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="shop-header">
+        <div>
+          <h1>Shop Collection</h1>
+          <p id="shop-count">Loading catalog...</p>
+        </div>
+        <div class="sort-control">
+          <button type="button" id="shop-sort-button" class="sort-select" aria-haspopup="listbox" aria-expanded="false">
+            <span class="sort-select-label">Sort: Featured</span>
+            <img src="/assets/icons/sort-arrows.svg" class="sort-select-arrow" alt="" aria-hidden="true" />
+          </button>
+          <div id="shop-sort-menu" class="sort-menu" role="listbox" aria-label="Sort products" hidden>
+            <button type="button" class="sort-option active" data-value="default" role="option" aria-selected="true">Sort: Featured</button>
+            <button type="button" class="sort-option" data-value="price-asc" role="option" aria-selected="false">Price: Low to High</button>
+            <button type="button" class="sort-option" data-value="price-desc" role="option" aria-selected="false">Price: High to Low</button>
+            <button type="button" class="sort-option" data-value="rating" role="option" aria-selected="false">Top Rated</button>
+          </div>
+          <select id="shop-sort" class="visually-hidden" aria-label="Sort products" tabindex="-1">
+            <option value="default">Sort: Featured</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="rating">Top Rated</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="shop-controls">
+        <div class="filter-chips">
+          <button type="button" class="filter-chip active" data-category="All">All</button>
+          <button type="button" class="filter-chip" data-category="Hoodies">Hoodies</button>
+          <button type="button" class="filter-chip" data-category="Blazers">Blazers</button>
+          <button type="button" class="filter-chip" data-category="Jackets">Jackets</button>
+          <button type="button" class="filter-chip" data-category="Pants">Pants</button>
+        </div>
+      </div>
+
+      <div class="products-grid" id="shop-products-grid"></div>
+    </div>
+  </main>
+
+  <div id="site-footer-mount"></div>
+
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/navbar.js"></script>
+  <script src="/js/shop.js"></script>
+</body>
+</html>

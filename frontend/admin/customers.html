@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customers — UrbanFit Admin</title>
+  <link rel="icon" href="/assets/icons/urbanfit-logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/cart.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body data-admin-page="customers">
+  <div class="admin-shell">
+    <div id="admin-sidebar-mount"></div>
+    <div class="admin-main">
+      <div id="admin-topbar-mount"></div>
+
+      <div class="admin-content">
+        <div class="admin-panel">
+          <div class="admin-panel-header">
+            <h2>Registered Customers</h2>
+          </div>
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Address</th>
+                  <th>Orders</th>
+                  <th>Total Spent</th>
+                </tr>
+              </thead>
+              <tbody id="admin-customers-tbody">
+                <tr><td colspan="6" style="text-align:center; padding:24px;">Loading customers...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/runtime-config.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/admin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const tbody = document.getElementById('admin-customers-tbody');
+      try {
+        const customers = await apiFetch('/admin/customers');
+        tbody.innerHTML = customers.length
+          ? customers
+              .map(
+                (c) => `
+              <tr>
+                <td><strong>${escapeHtml(c.name)}</strong></td>
+                <td>${escapeHtml(c.email)}</td>
+                <td>${escapeHtml(c.phone)}</td>
+                <td>${escapeHtml(c.address)}</td>
+                <td>${c.ordersCount}</td>
+                <td><strong>${formatPrice(c.totalSpent)}</strong></td>
+              </tr>
+            `
+              )
+              .join('')
+          : '<tr><td colspan="6" style="text-align:center; padding:24px;">No customers found.</td></tr>';
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:24px;">${escapeHtml(err.message)}</td></tr>`;
+      }
+    });
+  </script>
+</body>
+</html>
